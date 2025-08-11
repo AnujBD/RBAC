@@ -1,23 +1,86 @@
 import streamlit as st
 import pandas as pd
-from datetime import datetime
 
-# ---- Config & Image Paths ----
+# --- STREAMLIT CONFIG ---
 st.set_page_config(
-    page_title="RBAC Accelerator", 
-    page_icon="boolean logo.jpg",  # Favicon (logo circle)
-    layout="centered"
+    page_title="RBAC Accelerator | Boolean Data Systems",
+    page_icon="boolean logo.jpg",
+    layout="centered",
+    initial_sidebar_state="expanded"
 )
 
-COVER_PHOTO = "Boolean Cover Photo.png"
-FULL_LOGO = "Boolean Full photo image.png"
-LOGO_ICON = "boolean logo.jpg"
+# --- CSS Styling ---
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap');
 
+html, body, [class*="css"] { font-family: 'Montserrat', sans-serif !important; }
+.stApp {
+    background: linear-gradient(120deg, #f5f7fa 0%, #c3cfe2 100%) fixed;
+}
 
+/* Role Badge */
+.role-badge {
+    display:inline-block; 
+    padding:5px 16px; font-size:15px;
+    background: linear-gradient(90deg,#27488f,#2394ec);
+    color: white; 
+    border-radius:18px;
+    font-weight:600; margin-left:6px; letter-spacing:0.7px;
+    font-family: Montserrat, sans-serif;
+    box-shadow: 0 1px 5px #1A386B33;
+}
 
-# ---- Data & User Setup ----
+/* Gradient Buttons */
+.stButton > button {
+    border-radius: 8px !important;
+    background: linear-gradient(90deg,#27488f,#2394ec) !important;
+    color: white !important;
+    font-weight: 600;
+    font-family: Montserrat, sans-serif;
+    border: none;
+    margin: 2px 0;
+    transition: background 0.15s;
+}
+.stButton > button:hover {
+    background: linear-gradient(90deg,#2394ec,#27488f) !important;
+}
+.stButton > button[disabled] {
+    background: #AAC7FF !important;
+    color: #eaf4ff !important;
+}
+
+/* Tags */
+.data-tags span {
+    background: #E6EEF5; color: #004A77; margin-right:5px; padding: 2px 10px;
+    font-size:13px; border-radius:12px; font-weight:500; display:inline-block;
+}
+
+/* DataFrame Box */
+.stDataFrame { background: white !important; border-radius:8px !important; }
+
+/* Sidebar Styling */
+.sidebar-img { width:110px; margin-bottom:12px; border-radius:50%; box-shadow:0 2px 6px rgba(0,0,0,0.05);}
+.stSidebar { background: #f4f6f8 !important;}
+.sidebar-title {font-size: 22px; font-weight:700; color:#004A77; letter-spacing:0.5px;}
+.access-inbox { background:#f9f9fb; border-radius:10px; padding:15px 20px; margin:10px 0; }
+
+hr { border:0; height:1px; background: #d8e0ea; margin:20px 0; }
+</style>
+""", unsafe_allow_html=True)
+
+# --- IMAGE PATHS ---
+BANNER_PATH = "Boolean Cover Photo.png"
+LOGO_PATH = "boolean logo.jpg"
+boo = "Boolean Full photo image.png"
+# --- SESSION STATE INIT ---
+if "logged_in" not in st.session_state:
+    st.session_state["logged_in"] = False
+if "current_user" not in st.session_state:
+    st.session_state["current_user"] = None
+
+# --- USERS & ROLES ---
 USERS_CREDS = {
-    "admin": "admin",
     "Anuj": "admin@1",
     "Srihitha": "hr@1",
     "Siddharth": "fin@1",
@@ -32,6 +95,7 @@ USERS = {
     "Dara": {"Public"},
 }
 
+# --- TABLE DATA ---
 df_tables = {
     "HR data": pd.DataFrame([
         [101, "Arjun Rao", "HR data", "Recruiter", "2020-03-01"],
@@ -100,17 +164,13 @@ DEFAULT_ROLE_PERMS = {
 }
 AVAILABLE_TAGS = ["PII", "Confidential", "Public", "Financial", "HR"]
 
-# ---- Session State Init ----
-if "logged_in" not in st.session_state:
-    st.session_state.logged_in = False
-if "current_user" not in st.session_state:
-    st.session_state.current_user = None
+# --- SESSION STATE for app data ---
 if "role_permissions" not in st.session_state:
     st.session_state.role_permissions = {role: set(tabs) for role, tabs in DEFAULT_ROLE_PERMS.items()}
-if "user_roles" not in st.session_state:
-    st.session_state.user_roles = {u: set(r) for u, r in USERS.items()}
 if "access_requests" not in st.session_state:
     st.session_state.access_requests = []
+if "user_roles" not in st.session_state:
+    st.session_state.user_roles = {user: set(roles) for user, roles in USERS.items()}
 if "show_table" not in st.session_state:
     st.session_state.show_table = None
 if "table_tags" not in st.session_state:
@@ -125,7 +185,7 @@ if "table_tags" not in st.session_state:
         "Public Events": {"Public"},
     }
 
-# ---- Helpers ----
+# --- Helper Functions ---
 def get_role_for_table(table):
     if table in ["HR data", "User Salary"]:
         return "HR"
@@ -133,20 +193,19 @@ def get_role_for_table(table):
         return "Finance"
     elif table in ["Admin Data", "Admin Logs"]:
         return "Admin"
-    else:
+    elif table in ["Public Data", "Public Events"]:
         return "Public"
+    return "Public"
 
 def is_admin_table(table):
     return table in ["Admin Data", "Admin Logs"]
 
 def table_has_tags(table, selected_tags):
-    return not selected_tags or any(tag in st.session_state.table_tags.get(table, set()) for tag in selected_tags)
+    return not selected_tags or any(t in st.session_state.table_tags.get(table, set()) for t in selected_tags)
 
-# ---- COVER PHOTO (very top) ----
-st.image(COVER_PHOTO)
-# ---- LOGIN PAGE ----
+# --- LOGIN PAGE ---
 if not st.session_state.logged_in:
-    st.markdown("<br><br>", unsafe_allow_html=True)  # Top padding
+    st.image(boo)
 
     username = st.text_input("Username")
     password = st.text_input("Password", type="password")
@@ -160,37 +219,35 @@ if not st.session_state.logged_in:
             st.error("Invalid username or password. Try again.")
     st.stop()
 
+# --- SIDEBAR (only after login) ---
+with st.sidebar:
+    st.image(LOGO_PATH, use_container_width=False, width=110)
+    st.markdown('<div class="sidebar-title">BOOLEAN<br>DATA SYSTEMS</div>', unsafe_allow_html=True)
+    st.markdown("---")
 
-# ---- LOGGED-IN HEADER ----
-#st.image(FULL_LOGO, use_container_width=True)
+# --- MAIN DASHBOARD ---
+st.image(BANNER_PATH, use_container_width=True)
+current_user = st.session_state.current_user
 
-user_logged = st.session_state.current_user
-
-# Admin impersonation dropdown
-if user_logged == ADMIN_USER:
-    #st.sidebar.image(LOGO_ICON, width=150)
+# Impersonation for Admin
+if current_user == ADMIN_USER:
     user = st.sidebar.selectbox(
-        "👤 Viewing as",
+        "🔎 Impersonate User",
         list(st.session_state.user_roles.keys()),
-        index=list(st.session_state.user_roles.keys()).index(user_logged),
+        index=list(st.session_state.user_roles.keys()).index(current_user),
     )
 else:
-    user = user_logged
+    user = current_user
 
 user_roles = st.session_state.user_roles[user]
 
-# Sidebar branding
 
-st.sidebar.header("🏷 Filter by Tags")
-selected_tags = st.sidebar.multiselect("Tags", AVAILABLE_TAGS)
-st.sidebar.markdown("---")
-if st.sidebar.button("🚪 Logout"):
-    for k in ("logged_in", "current_user", "show_table"):
-        if k in st.session_state:
-            del st.session_state[k]
-    st.rerun()
+st.success(f"Welcome, **{user}**!", icon="✅")
 
-# ---- RBAC DASHBOARD ----
+st.sidebar.header("🔖 Filter Tables by Tags")
+selected_tags = st.sidebar.multiselect("Select Tags", AVAILABLE_TAGS)
+
+# Filter and permissions
 filtered_tables = [
     t for t in TABLES
     if table_has_tags(t, selected_tags) and (("Admin" in user_roles) or not is_admin_table(t))
@@ -199,74 +256,65 @@ allowed_tables = set()
 for role in user_roles:
     allowed_tables |= st.session_state.role_permissions.get(role, set())
 
-st.success(f"**Welcome:** {user}  |  **Roles:** {', '.join(user_roles)}")
-#st.markdown(f"**Welcome:** {user}  |  **Roles:** {', '.join(user_roles)}")
-
-col1, col2, col3 = st.columns(3)
-col1.metric("Total Tables Visible", len(filtered_tables))
-col2.metric("Granted Access Tables", len(allowed_tables))
-col3.metric("Session Time", datetime.now().strftime("%H:%M:%S"))
-
-st.subheader("Available Tables")
-
+st.write("---")
+st.header("📊 Available Data Tables")
 for table in filtered_tables:
     tags = st.session_state.table_tags.get(table, set())
-    tags_str = ", ".join(sorted(tags)) if tags else "No tags"
-
-    cols = st.columns([3, 1, 2])
-    cols[0].markdown(f"**{table}**")
-    cols[2].write(f"Tags: {tags_str}")
-
+    tags_spans = ''.join([f"<span>{t}</span>" for t in sorted(tags)]) if tags else "<i>No tags</i>"
+    c1, c2, c3 = st.columns([3,1,2])
+    c1.markdown(f"**{table}**")
+    c3.markdown(f'<div class="data-tags">{tags_spans}</div>', unsafe_allow_html=True)
     if table in allowed_tables:
-        if cols[1].button("View Table", key=f"view_{table}_{user}"):
+        if c2.button("View Table", key=f"view_{table}_{user}"):
             st.session_state.show_table = table
     else:
         if "Admin" not in user_roles:
             if (user, table) in st.session_state.access_requests:
-                cols[1].button("Request Sent", disabled=True, key=f"req_{table}_{user}")
+                c2.button("Request Sent", disabled=True, key=f"req_{table}_{user}")
             else:
-                if cols[1].button("Request Access", key=f"req_{table}_{user}"):
+                if c2.button("Request Access", key=f"req_{table}_{user}"):
                     st.session_state.access_requests.append((user, table))
                     st.rerun()
 
 st.write("---")
+
+# Show Data Table
 if st.session_state.show_table:
     tbl = st.session_state.show_table
     if tbl in allowed_tables:
-        st.subheader(f"{tbl} Data")
-        #st.image(LOGO_ICON, width=100)  # subtle branding above data table
-        st.dataframe(df_tables[tbl], use_container_width=True)
+        st.subheader(f"{tbl} Table")
+        st.dataframe(df_tables[tbl], use_container_width=True, hide_index=True)
     else:
         st.warning("You do not have permission to view this table.")
 
-# ---- ADMIN SECTIONS ----
+# Admin Controls
 if user == ADMIN_USER:
     st.write("---")
     st.header("🔔 Access Requests Inbox")
     if st.session_state.access_requests:
         for req_user, req_table in list(st.session_state.access_requests):
             target_role = get_role_for_table(req_table)
-            cols = st.columns([4, 1, 1])
-            cols[0].write(
-                f"User **{req_user}** (Roles: {', '.join(sorted(st.session_state.user_roles[req_user]))}) "
-                f"requests **{req_table}** (will gain role: **{target_role}**)."
-            )
-            if cols[1].button("Approve", key=f"approve_{req_user}_{req_table}"):
+            c1, c2, c3 = st.columns([3, 1, 1])
+            info = (f"<span style='font-weight:500;color:#234;'>User <b>{req_user}</b> "
+                    f"(Roles: <b>{', '.join(sorted(st.session_state.user_roles[req_user]))}</b>) "
+                    f"requests <b>{req_table}</b> (adds role: <b>{target_role}</b>)</span>")
+            c1.markdown(info, unsafe_allow_html=True)
+            if c2.button("Approve", key=f"approve_{req_user}_{req_table}"):
                 st.session_state.role_permissions[target_role].add(req_table)
                 st.session_state.user_roles[req_user].add(target_role)
                 st.session_state.access_requests.remove((req_user, req_table))
                 st.rerun()
-            if cols[2].button("Deny", key=f"deny_{req_user}_{req_table}"):
+            if c3.button("Deny", key=f"deny_{req_user}_{req_table}"):
                 st.session_state.access_requests.remove((req_user, req_table))
                 st.rerun()
     else:
         st.info("No pending access requests.")
 
     st.write("---")
-    st.header("👥 Roles and Their Users")
+    st.header("👥 Roles & Assigned Users")
     for role in ROLES:
         members = [u for u, roles in st.session_state.user_roles.items() if role in roles]
-        st.markdown(f"**{role}**: {', '.join(members) if members else '(none)'}")
+        st.markdown(f"<b>{role}:</b> {', '.join(members) if members else '_None_'}", unsafe_allow_html=True)
 
     st.write("---")
     st.header("🔒 Manage Role Permissions")
@@ -276,35 +324,44 @@ if user == ADMIN_USER:
         st.subheader(role)
         for tab in list(st.session_state.role_permissions[role]):
             c1, c2 = st.columns([3, 1])
-            c1.write(f"Access to: **{tab}**")
+            c1.write(f"Access to table: **{tab}**")
             if c2.button("Revoke", key=f"revoke_{role}_{tab}"):
                 st.session_state.role_permissions[role].remove(tab)
                 st.rerun()
 
     st.write("---")
-    st.header("🏷 Manage Table Tags")
+    st.header("🏷️ Table Tag Management")
     for table in TABLES:
         if not ("Admin" in user_roles or not is_admin_table(table)):
             continue
         st.subheader(table)
         current_tags = st.session_state.table_tags.get(table, set())
-        cols = st.columns([3, 2])
-        with cols[0]:
+        c1, c2 = st.columns([3,2])
+        with c1:
             if current_tags:
                 for tag in sorted(current_tags):
-                    if st.button(f"Remove {tag}", key=f"remove_{table}_{tag}"):
+                    if st.button(f"Remove {tag}", key=f"remove_tag_{table}_{tag}"):
                         current_tags.remove(tag)
                         st.session_state.table_tags[table] = current_tags
                         st.rerun()
             else:
                 st.markdown("_No tags assigned_")
-        with cols[1]:
-            to_add = [t for t in AVAILABLE_TAGS if t not in current_tags]
-            if to_add:
-                new_tag = st.selectbox("Add Tag", [""] + to_add, key=f"add_{table}")
-                if new_tag:
-                    current_tags.add(new_tag)
-                    st.session_state.table_tags[table] = current_tags
-                    st.rerun()
-            else:
-                st.markdown("_All tags assigned_")
+        with c2:
+            available_to_add = [t for t in AVAILABLE_TAGS if t not in current_tags]
+            new_tag = st.selectbox(f"Add tag to {table}", [""] + available_to_add, key=f"add_tag_{table}")
+            if new_tag:
+                current_tags.add(new_tag)
+                st.session_state.table_tags[table] = current_tags
+                st.rerun()
+
+# Logout
+st.sidebar.markdown("---")
+if st.sidebar.button("Log out", key="logout-btn"):
+    for k in ("logged_in", "current_user", "show_table"):
+        if k in st.session_state:
+            del st.session_state[k]
+    st.rerun()
+
+st.sidebar.markdown("""
+<p style='text-align:center;font-size:12px;color:#789;'>© Boolean Data Systems Inc.<br>
+</p>""", unsafe_allow_html=True)
